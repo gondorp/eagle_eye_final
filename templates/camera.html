@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <script src="/static/jquery-4.0.0.min.js"></script>
+  <script src="/static/socket.io.min.js"></script>
+  <style>
+    * { -ms-overflow-style: none; scrollbar-width: none; }
+    *::-webkit-scrollbar { display: none; }
+    body { margin: 0; padding: 12px; background: var(--pageBg); color: var(--pageFg); font: 15px/1.5 "Open Sans", sans-serif; }
+    h3 { margin: 0 0 14px 0; color: var(--panelHeadFg); font-size: 16px; text-align: center; border-bottom: 1px solid var(--panelHeadBorder); padding-bottom: 8px; }
+
+    .status-row {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--statusBg); border: 1px solid var(--statusBorder); border-radius: 3px;
+      padding: 10px 12px; margin-bottom: 10px;
+    }
+    .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--dotDefault); flex-shrink: 0; }
+    .dot.connected    { background: #4c4; }
+    .dot.disconnected { background: #c44; }
+    .dot.connecting   { background: #fa0; animation: blink 1s infinite; }
+    @keyframes blink { 50% { opacity: 0.3; } }
+
+    .label { color: var(--panelLabelFg); font-size: 12px; min-width: 80px; }
+    .value { color: var(--panelValueFg); font-size: 13px; font-family: monospace; }
+
+    .btn-row { display: flex; gap: 10px; margin-top: 14px; }
+    .btn {
+      flex: 1; padding: 10px; border: 1px solid var(--btnBorder); border-radius: 3px;
+      font-size: 13px; cursor: pointer; color: var(--btnFg); background: var(--btnBg);
+    }
+    .btn-connect    { background: var(--btnConnectBg); border-color: var(--btnConnectBorder); color: #e0e0e0; }
+    .btn-connect:hover    { background: var(--btnConnectHover); }
+    .btn-disconnect { background: var(--btnDisconnectBg); border-color: var(--btnDisconnectBorder); color: #e0e0e0; }
+    .btn-disconnect:hover { background: var(--btnDisconnectHover); }
+    .btn-trigger    { background: var(--btnTriggerBg); border-color: var(--btnTriggerBorder); color: #e0e0e0; }
+    .btn-trigger:hover    { background: var(--btnTriggerHover); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .info-block { margin-top: 10px; }
+    .info-row { display: flex; padding: 6px 0; border-bottom: 1px solid var(--panelBorder); font-size: 13px; }
+    .info-row:last-child { border-bottom: none; }
+    .info-row .label { color: var(--panelLabelFg); min-width: 100px; }
+  </style>
+</head>
+<body>
+<h3>Camera</h3>
+
+<div class="status-row">
+  <div class="dot" id="statusDot"></div>
+  <span class="label">Status</span>
+  <span class="value" id="statusText">—</span>
+</div>
+
+<div class="info-block">
+  <div class="info-row">
+    <span class="label">Camera ID</span>
+    <span class="value" id="camId">—</span>
+  </div>
+  <div class="info-row">
+    <span class="label">State</span>
+    <span class="value" id="camState">—</span>
+  </div>
+</div>
+
+<div class="btn-row">
+  <button class="btn btn-connect" id="btnConnect" onclick="connectCamera()">Connect</button>
+  <button class="btn btn-disconnect" id="btnDisconnect" onclick="disconnectCamera()">Disconnect</button>
+</div>
+
+<div class="btn-row" style="margin-top: 8px;">
+  <button class="btn btn-trigger" id="btnTrigger" onclick="triggerCamera()"><i class="fa-solid fa-bolt"></i> Trigger Camera</button>
+</div>
+
+<script>
+  function updateStatus() {
+    $.getJSON('/camera_status', function(data) {
+      var dot   = document.getElementById('statusDot');
+      var text  = document.getElementById('statusText');
+      var state = document.getElementById('camState');
+      var camId = document.getElementById('camId');
+
+      camId.textContent  = data.cam_id  || '—';
+      state.textContent  = data.state   || '—';
+
+      if (data.connected) {
+        dot.className      = 'dot connected';
+        text.textContent   = 'Connected';
+      } else if (data.state === 'Connecting') {
+        dot.className      = 'dot connecting';
+        text.textContent   = 'Connecting…';
+      } else {
+        dot.className      = 'dot disconnected';
+        text.textContent   = 'Disconnected';
+      }
+    });
+  }
+
+  function connectCamera() {
+    var btn = document.getElementById('btnConnect');
+    btn.disabled = true;
+    btn.textContent = 'Connecting…';
+    $.ajax({
+      type: 'POST', url: '/camera_connect',
+      success: function() {
+        // poll until connected or failed (up to 15 s)
+        var polls = 0;
+        var poll = setInterval(function() {
+          polls++;
+          updateStatus();
+          $.getJSON('/camera_status', function(data) {
+            if (data.connected || polls >= 5) {
+              clearInterval(poll);
+              btn.disabled = false;
+              btn.textContent = 'Connect';
+            }
+          });
+        }, 3000);
+      },
+      error: function() { btn.disabled = false; btn.textContent = 'Connect'; updateStatus(); }
+    });
+  }
+
+  function disconnectCamera() {
+    var btn = document.getElementById('btnDisconnect');
+    btn.disabled = true;
+    $.ajax({
+      type: 'POST', url: '/camera_disconnect',
+      success: function() {
+        setTimeout(function() { updateStatus(); btn.disabled = false; }, 1000);
+      },
+      error: function() { btn.disabled = false; updateStatus(); }
+    });
+  }
+
+  function triggerCamera() {
+    var btn = document.getElementById('btnTrigger');
+    btn.disabled = true;
+    $.ajax({
+      type: 'POST', url: '/camera_trigger',
+      contentType: 'application/json',
+      data: JSON.stringify({'trigger': '1'}),
+      complete: function() { btn.disabled = false; }
+    });
+  }
+
+  updateStatus();
+  setInterval(updateStatus, 3000);
+</script>
+</body>
+</html>

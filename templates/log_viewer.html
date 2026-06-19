@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>EagleEye Log Viewer</title>
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script src="/static/socket.io.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--pageBg); color: var(--pageFg); font-family: 'Courier New', monospace; font-size: 13px; display: flex; flex-direction: column; height: 100vh; }
+    #toolbar {
+      background: var(--toolbarBg);
+      border-bottom: 1px solid var(--toolbarBorder);
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    #toolbar span { color: var(--panelSubFg); font-size: 12px; margin-left: auto; }
+    button {
+      background: var(--btnBg);
+      color: var(--btnFg);
+      border: 1px solid var(--btnBorder);
+      padding: 3px 10px;
+      cursor: pointer;
+      font-size: 12px;
+      border-radius: 3px;
+    }
+    button:hover { background: var(--btnHoverBg); }
+    button.active { background: var(--btnActiveBg); border-color: var(--btnActiveBorder); color: var(--btnActiveFg); }
+    #log {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 10px;
+    }
+    .entry { padding: 1px 0; white-space: pre-wrap; word-break: break-all; line-height: 1.5; }
+    .entry.INFO    { color: var(--pageFg); }
+    .entry.WARNING { color: #f90; }
+    .entry.ERROR   { color: #f44; }
+    .entry.CRITICAL{ color: #f44; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div id="toolbar">
+    <strong style="color: var(--toolbarTitle);">EagleEye Log</strong>
+    <button id="scrollBtn" class="active" onclick="toggleScroll()">Auto-scroll ON</button>
+    <button onclick="clearLog()">Clear</button>
+    <span id="countLabel">0 entries</span>
+  </div>
+  <div id="log"></div>
+
+  <script>
+    var autoScroll = true;
+    var entryCount = 0;
+    var logDiv = document.getElementById('log');
+
+    function toggleScroll() {
+      autoScroll = !autoScroll;
+      var btn = document.getElementById('scrollBtn');
+      btn.textContent = autoScroll ? 'Auto-scroll ON' : 'Auto-scroll OFF';
+      btn.className = autoScroll ? 'active' : '';
+    }
+
+    function clearLog() {
+      logDiv.innerHTML = '';
+      entryCount = 0;
+      document.getElementById('countLabel').textContent = '0 entries';
+    }
+
+    function levelClass(msg) {
+      if (msg.includes(' - CRITICAL - ')) return 'CRITICAL';
+      if (msg.includes(' - ERROR - '))    return 'ERROR';
+      if (msg.includes(' - WARNING - '))  return 'WARNING';
+      return 'INFO';
+    }
+
+    function appendEntry(msg) {
+      var el = document.createElement('div');
+      el.className = 'entry ' + levelClass(msg);
+      el.textContent = msg;
+      logDiv.appendChild(el);
+      entryCount++;
+      document.getElementById('countLabel').textContent = entryCount + ' entries';
+      if (autoScroll) logDiv.scrollTop = logDiv.scrollHeight;
+    }
+
+    var socket = io();
+
+    socket.on('connect', function() {
+      socket.emit('request_log_history', {});
+    });
+
+    socket.on('log_history', function(data) {
+      data.messages.forEach(function(msg) { appendEntry(msg); });
+    });
+
+    socket.on('log_message', function(data) {
+      appendEntry(data.message);
+    });
+  </script>
+</body>
+</html>

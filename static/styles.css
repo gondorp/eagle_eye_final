@@ -1,0 +1,335 @@
+@import url("https://fonts.googleapis.com/css?family=Open+Sans:400,700");
+
+/* ── Light theme (default) ─────────────────────────────────────────────────── */
+:root {
+  --white: #111111;
+  --red: #e31b23;
+  --bodyColor: #ffffff;
+  --accent: #4da6d9;
+  --accentDark: #2e86bb;
+  --borderFormEls: #b0d4ea;
+  --bgFormEls: #e8f4fb;
+  --bgFormElsFocus: #c8e6f5;
+
+  /* Sidebar / nav */
+  --topBarBg: #4da6d9;
+  --topBarBorder: #2e86bb;
+  --navBg: #4da6d9;
+  --sidebarBg: #e8f4fb;
+  --sidebarBorder: #4da6d9;
+  --closeBtnColor: #2e86bb;
+  --sidebarLinkColor: #2e86bb;
+
+  /* Panel / iframe pages */
+  --pageBg: #ffffff;
+  --pageFg: #111111;
+  --toolbarBg: #f0f8ff;
+  --toolbarBorder: #b0d4ea;
+  --toolbarTitle: #111111;
+  --panelBg: #f0f8ff;
+  --panelBorder: #b0d4ea;
+  --panelHeadFg: #111111;
+  --panelHeadBorder: #b0d4ea;
+  --panelLabelFg: #666666;
+  --panelValueFg: #111111;
+  --panelSubFg: #888888;
+  --inputBg: #e8f4fb;
+  --inputBorder: #b0d4ea;
+  --inputFg: #111111;
+  --statusBg: #f0f8ff;
+  --statusBorder: #b0d4ea;
+  --btnBg: #e8f4fb;
+  --btnFg: #111111;
+  --btnBorder: #b0d4ea;
+  --btnHoverBg: #c8e6f5;
+  --btnActiveBg: #d0f4d0;
+  --btnActiveBorder: #3a8a3a;
+  --btnActiveFg: #1a6a1a;
+  --btnPrimaryBg: #1a5a8a;
+  --btnPrimaryBorder: #2a8abf;
+  --btnConnectBg: #1a5a1a;
+  --btnConnectBorder: #2a8a2a;
+  --btnConnectHover: #2a7a2a;
+  --btnDisconnectBg: #5a1a1a;
+  --btnDisconnectBorder: #8a2a2a;
+  --btnDisconnectHover: #7a2a2a;
+  --btnTriggerBg: #1a3a5a;
+  --btnTriggerBorder: #2a5a8a;
+  --btnTriggerHover: #2a4a6a;
+  --listBg: #e8f4fb;
+  --listBorder: #b0d4ea;
+  --listFg: #111111;
+  --listSelectBg: #4da6d9;
+  --listSelectFg: #ffffff;
+  --cardBg: #f0f8ff;
+  --cardBorder: #b0d4ea;
+  --cardHoverBorder: #4da6d9;
+  --cardImgBg: #e8f4fb;
+  --cardLabelFg: #666666;
+  --emptyFg: #888888;
+  --scrollbarTrack: #e8f4fb;
+  --scrollbarThumb: #b0d4ea;
+  --scrollbarHover: #4da6d9;
+  --toastBg: #d0f4d0;
+  --toastBorder: #3a8a3a;
+  --toastFg: #1a6a1a;
+  --toastErrBg: #f4d0d0;
+  --toastErrBorder: #c44;
+  --toastErrFg: #8a1a1a;
+  --dotDefault: #aaaaaa;
+}
+
+/* ── Dark theme ────────────────────────────────────────────────────────────── */
+html[data-theme="dark"] {
+  --white: #eeeeee;
+  --bodyColor: #111111;
+  --accent: #222222;
+  --accentDark: #444444;
+  --borderFormEls: #555555;
+  --bgFormEls: #2a2b2c;
+  --bgFormElsFocus: #3a3b3c;
+
+  --topBarBg: #111111;
+  --topBarBorder: #2a2a2a;
+  --navBg: #111111;
+  --sidebarBg: #1a1a1a;
+  --sidebarBorder: #2a2a2a;
+  --closeBtnColor: #aaaaaa;
+  --sidebarLinkColor: #ffffff;
+
+  --pageBg: #0d0d0d;
+  --pageFg: #cccccc;
+  --toolbarBg: #1a1a1a;
+  --toolbarBorder: #333333;
+  --toolbarTitle: #ffffff;
+  --panelBg: #1e1f20;
+  --panelBorder: #444444;
+  --panelHeadFg: #cccccc;
+  --panelHeadBorder: #444444;
+  --panelLabelFg: #aaaaaa;
+  --panelValueFg: #e0e0e0;
+  --panelSubFg: #888888;
+  --inputBg: #2a2b2c;
+  --inputBorder: #555555;
+  --inputFg: #dddddd;
+  --statusBg: #1e1e1e;
+  --statusBorder: #333333;
+  --btnBg: #2a2a2a;
+  --btnFg: #cccccc;
+  --btnBorder: #444444;
+  --btnHoverBg: #3a3a3a;
+  --btnActiveBg: #1a4a1a;
+  --btnActiveBorder: #4c4;
+  --btnActiveFg: #4c4;
+  --btnPrimaryBg: #1a3a5a;
+  --btnPrimaryBorder: #2a5a8a;
+  --btnConnectBg: #2a4a2a;
+  --btnConnectBorder: #4a7a4a;
+  --btnConnectHover: #3a6a3a;
+  --btnDisconnectBg: #4a2a2a;
+  --btnDisconnectBorder: #7a4a4a;
+  --btnDisconnectHover: #6a3a3a;
+  --btnTriggerBg: #2a3a4a;
+  --btnTriggerBorder: #4a6a8a;
+  --btnTriggerHover: #3a5a6a;
+  --listBg: #2a2b2c;
+  --listBorder: #555555;
+  --listFg: #dddddd;
+  --listSelectBg: #3a5a8a;
+  --listSelectFg: #ffffff;
+  --cardBg: #1a1a1a;
+  --cardBorder: #2a2a2a;
+  --cardHoverBorder: #555555;
+  --cardImgBg: #111111;
+  --cardLabelFg: #888888;
+  --emptyFg: #555555;
+  --scrollbarTrack: #1a1a1a;
+  --scrollbarThumb: #555555;
+  --scrollbarHover: #777777;
+  --toastBg: #1a3a1a;
+  --toastBorder: #4c4;
+  --toastFg: #8f8;
+  --toastErrBg: #3a1a1a;
+  --toastErrBorder: #c44;
+  --toastErrFg: #f88;
+  --dotDefault: #888888;
+}
+
+/* ── GLOBAL RESET ──────────────────────────────────────────────────────────── */
+* {
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
+  outline: none;
+}
+
+body {
+  font: 14px/1.5 "Open Sans", sans-serif;
+  background: var(--bodyColor);
+  color: var(--white);
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+input, select, textarea, button {
+  font-family: inherit;
+  font-size: 100%;
+}
+
+button, label {
+  cursor: pointer;
+}
+
+select {
+  appearance: none;
+}
+
+select::-ms-expand {
+  display: none;
+}
+
+select:-moz-focusring {
+  color: transparent !important;
+  text-shadow: 0 0 0 var(--white);
+}
+
+textarea {
+  resize: none;
+}
+
+ul {
+  list-style: none;
+}
+
+/* ── LAYOUT ────────────────────────────────────────────────────────────────── */
+.header {
+  background-color: var(--topBarBg);
+  text-align: center;
+  padding: 10px;
+}
+
+.center {
+  display: block;
+  margin: 0 auto;
+}
+
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+/* ── NAVIGATION SIDEBARS ───────────────────────────────────────────────────── */
+.sidebar {
+  height: 100%;
+  width: 0;
+  position: fixed;
+  z-index: 40;
+  top: 0;
+  right: 0;
+  background-color: var(--sidebarBg);
+  border-left: 2px solid var(--sidebarBorder);
+  overflow: hidden;
+  transition: 0.5s;
+  padding-top: 60px;
+}
+
+.sidebar_nav {
+  height: 100%;
+  width: 200px;
+  position: fixed;
+  z-index: 999;
+  top: 0;
+  left: 0;
+  background-color: var(--navBg);
+  transition: 0.5s;
+  padding-top: 60px;
+  margin-left: 10px;
+}
+
+.sidebar a {
+  padding: 8px 8px 8px 32px;
+  text-decoration: none;
+  font-size: 25px;
+  color: var(--sidebarLinkColor);
+  display: block;
+  transition: 0.3s;
+}
+
+.sidebar a:hover {
+  color: var(--white);
+}
+
+.sidebar .closebtn {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 36px;
+  color: var(--closeBtnColor);
+}
+
+.openbtn {
+  font-size: 20px;
+  cursor: pointer;
+  background-color: transparent;
+  color: #ffffff;
+  padding: 10px 15px;
+  border: none;
+}
+
+.openbtn:hover {
+  background-color: var(--accentDark);
+}
+
+@media screen and (max-height: 450px) {
+  .sidebar { padding-top: 15px; }
+  .sidebar a { font-size: 18px; }
+}
+
+/* ── GALLERY ───────────────────────────────────────────────────────────────── */
+.grid {
+  display: grid;
+  gap: 1rem;
+}
+
+.prev, .next {
+  cursor: pointer;
+  position: absolute;
+  top: 40%;
+  width: auto;
+  margin-top: -22px;
+  padding: 16px;
+  color: white;
+  font-weight: bold;
+  font-size: 28px;
+  transition: 0.6s ease;
+  border-radius: 0 3px 3px 0;
+  user-select: none;
+}
+
+.next {
+  left: 575px;
+  border-radius: 3px 0 0 3px;
+}
+
+.prev:hover, .next:hover {
+  background-color: rgba(0, 0, 0, 0.8);
+}
+
+/* ── LEAKMAP ───────────────────────────────────────────────────────────────── */
+.fadeable {
+  transition: opacity 0.5s ease;
+}
+
+.fade {
+  animation-name: fade;
+  animation-duration: 1.5s;
+}
+
+@keyframes fade {
+  from { opacity: .4; }
+  to   { opacity: 1; }
+}

@@ -1,0 +1,41 @@
+<html>
+  <head>
+    <title>Leak Detection Live Feed</title>
+    <script src="/static/theme.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <script src="/static/socket.io.min.js"></script>
+    <style>
+      * { -ms-overflow-style: none; scrollbar-width: none; }
+      *::-webkit-scrollbar { display: none; }
+      body { margin: 0; padding: 10px 0 0 0; overflow: hidden; background: var(--pageBg); display: flex; justify-content: center; align-items: flex-start; height: 100vh; }
+      #imagebox { max-width: 100%; max-height: 100vh; width: auto; height: auto; display: block; }
+      #imagebox.scanning {
+        box-shadow: 0 0 0 4px red;
+        transition: box-shadow 0.2s ease;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="mainPic" style="text-align: center;">
+      <img id="imagebox">
+    </div>
+  </body>
+  <script>
+    window.addEventListener('message', function(e) {
+      if (e.data && e.data.type === 'app-theme') {
+        document.documentElement.setAttribute('data-theme', e.data.value);
+      }
+    });
+
+    var socket = io();
+    socket.on('connect', function() {
+      socket.emit('res_live_feed', {data: 'connected'});
+    });
+    socket.on('live_feed', function(data) {
+      document.getElementById('imagebox').src = data;
+    });
+    socket.on('scanning_status', function(data) {
+      document.getElementById('imagebox').classList.toggle('scanning', data.scanning);
+    });
+  </script>
+</html>

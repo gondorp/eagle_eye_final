@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Software Parameters</title>
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <script src="/static/jquery-4.0.0.min.js"></script>
+  <script src="/static/socket.io.min.js"></script>
+  <style>
+    body { padding: 20px; background: var(--pageBg); color: var(--pageFg); }
+
+    .page-header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      margin-bottom: 20px;
+    }
+    h1 { font-size: 14pt; color: var(--panelHeadFg); }
+
+    .theme-toggle-btn {
+      position: absolute;
+      right: 0;
+      padding: 5px 12px;
+      font-size: 10pt;
+      background: var(--btnBg);
+      color: var(--btnFg);
+      border: 1px solid var(--btnBorder);
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .theme-toggle-btn:hover { background: var(--btnHoverBg); }
+
+    .sp-grid {
+      display: flex;
+      gap: 24px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .sp-panel {
+      background: var(--panelBg);
+      border: 1px solid var(--panelBorder);
+      border-radius: 6px;
+      padding: 16px;
+      width: 340px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sp-panel h2 {
+      font-size: 13pt;
+      color: var(--panelHeadFg);
+      margin-bottom: 4px;
+      border-bottom: 1px solid var(--panelHeadBorder);
+      padding-bottom: 6px;
+    }
+
+    .sp-panel label {
+      font-size: 10pt;
+      color: var(--panelLabelFg);
+      margin-bottom: 2px;
+      display: block;
+    }
+
+    .sp-panel input[type="text"] {
+      width: 100%;
+      background: var(--inputBg);
+      border: 1px solid var(--inputBorder);
+      color: var(--inputFg);
+      padding: 6px 8px;
+      font-size: 10pt;
+      border-radius: 3px;
+    }
+
+    .sp-list {
+      width: 100%;
+      background: var(--listBg);
+      border: 1px solid var(--listBorder);
+      color: var(--listFg);
+      font-size: 10pt;
+      border-radius: 3px;
+      height: 180px;
+      overflow-y: auto;
+    }
+
+    .sp-list option { padding: 4px 8px; }
+    .sp-list option:checked { background: var(--listSelectBg); color: var(--listSelectFg); }
+
+    .sp-status {
+      font-size: 9pt;
+      padding: 4px 6px;
+      border-radius: 3px;
+      background: var(--statusBg);
+      border: 1px solid var(--statusBorder);
+      min-height: 24px;
+      color: var(--panelLabelFg);
+    }
+    .sp-status.ok  { color: #4c4; border-color: #4c4; }
+    .sp-status.err { color: #c44; border-color: #c44; }
+
+    .sp-version { font-size: 9pt; color: var(--panelSubFg); }
+
+    .btn-row { display: flex; gap: 8px; }
+
+    .sp-btn {
+      flex: 1;
+      padding: 8px 10px;
+      font-size: 10pt;
+      background: var(--btnBg);
+      color: var(--btnFg);
+      border: 1px solid var(--btnBorder);
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .sp-btn:hover { background: var(--btnHoverBg); }
+    .sp-btn:disabled { opacity: 0.4; cursor: default; }
+
+    .sp-btn.primary {
+      background: var(--btnPrimaryBg);
+      border-color: var(--btnPrimaryBorder);
+      color: #ffffff;
+    }
+    .sp-btn.primary:hover { filter: brightness(1.2); }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--toastBg);
+      border: 1px solid var(--toastBorder);
+      color: var(--toastFg);
+      padding: 10px 20px;
+      border-radius: 4px;
+      font-size: 10pt;
+      display: none;
+      z-index: 999;
+    }
+    .toast.err { background: var(--toastErrBg); border-color: var(--toastErrBorder); color: var(--toastErrFg); }
+
+    .sp-note { font-size: 9pt; color: var(--panelSubFg); }
+  </style>
+</head>
+<body>
+<div class="page-header">
+  <h1>Software Parameters</h1>
+  <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()"></button>
+</div>
+
+<div class="sp-grid">
+
+  <!-- PLC Connection panel -->
+  <div class="sp-panel">
+    <h2>PLC Connection</h2>
+
+    <div>
+      <label>PLC IP Address</label>
+      <input type="text" id="ipInput" value="{{ plc_ip }}">
+    </div>
+
+    <div class="btn-row">
+      <button class="sp-btn" onclick="searchAOIs()">Search for AOIs</button>
+    </div>
+
+    <div>
+      <label>AOI List</label>
+      <select id="aoiList" class="sp-list" size="6" onchange="selectAOI()"></select>
+    </div>
+
+    <div id="plcStatus" class="sp-status">Status: Not Connected</div>
+    <div id="aoiVersion" class="sp-version">AOI Version: —</div>
+
+    <div class="btn-row">
+      <button class="sp-btn primary" id="savePlcBtn" onclick="savePLCSettings()" disabled>Save Connection</button>
+    </div>
+
+    <div class="sp-note">
+      Current saved AOI: <span id="currentAOI">{{ aoi_name }}</span>
+    </div>
+  </div>
+
+  <!-- AI Model Selection panel -->
+  <div class="sp-panel">
+    <h2>AI Model Selection</h2>
+
+    <div class="btn-row">
+      <button class="sp-btn" onclick="searchModels()">Search for Models</button>
+    </div>
+
+    <div>
+      <label>Available Models (.pt)</label>
+      <select id="modelList" class="sp-list" size="6" onchange="selectModel()"></select>
+    </div>
+
+    <div id="selectedModelLabel" class="sp-note">
+      Selected: <span id="selectedModelName">—</span>
+    </div>
+
+    <div class="btn-row">
+      <button class="sp-btn primary" id="saveModelBtn" onclick="saveModel()" disabled>Save Model</button>
+    </div>
+
+    <div class="sp-note">
+      Current saved model: <span id="currentModel">{{ model_name }}</span>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+  function toggleTheme() {
+    var curr = document.documentElement.getAttribute('data-theme') || 'light';
+    var next = curr === 'dark' ? 'light' : 'dark';
+    localStorage.setItem('app-theme', next);
+    document.documentElement.setAttribute('data-theme', next);
+    updateThemeBtn(next);
+    try { window.parent.postMessage({ type: 'app-theme', value: next }, '*'); } catch(e) {}
+  }
+  function updateThemeBtn(theme) {
+    var btn = document.getElementById('themeToggleBtn');
+    btn.innerHTML = theme === 'dark'
+      ? '<i class="fa-solid fa-sun"></i> Light Mode'
+      : '<i class="fa-solid fa-moon"></i> Dark Mode';
+  }
+  updateThemeBtn(document.documentElement.getAttribute('data-theme') || 'light');
+
+  var socket = io();
+  var selectedAOI = null;
+  var selectedModel = null;
+  var plcIP = null;
+
+  socket.on('aois_list', function(data) {
+    var list = document.getElementById('aoiList');
+    var status = document.getElementById('plcStatus');
+    list.innerHTML = '';
+    if (data.connected) {
+      status.textContent = data.status;
+      status.className = 'sp-status ok';
+      plcIP = document.getElementById('ipInput').value;
+      data.aois.forEach(function(aoi) {
+        var opt = document.createElement('option');
+        opt.value = aoi;
+        opt.textContent = aoi;
+        list.appendChild(opt);
+      });
+      if (data.aois.length === 0) {
+        status.textContent = 'Connected — no matching AOIs found.';
+      }
+    } else {
+      status.textContent = data.status;
+      status.className = 'sp-status err';
+      plcIP = null;
+    }
+    document.getElementById('aoiVersion').textContent = 'AOI Version: —';
+    document.getElementById('savePlcBtn').disabled = true;
+    selectedAOI = null;
+  });
+
+  socket.on('aoi_version', function(data) {
+    var verEl = document.getElementById('aoiVersion');
+    if (data.version !== null && data.version !== undefined) {
+      verEl.textContent = 'AOI Version: 1.' + data.version;
+      document.getElementById('savePlcBtn').disabled = false;
+    } else {
+      verEl.textContent = 'AOI Version: unavailable';
+      document.getElementById('savePlcBtn').disabled = true;
+    }
+  });
+
+  socket.on('models_list', function(data) {
+    var list = document.getElementById('modelList');
+    list.innerHTML = '';
+    data.models.forEach(function(m) {
+      var opt = document.createElement('option');
+      opt.value = m;
+      opt.textContent = m;
+      list.appendChild(opt);
+    });
+    document.getElementById('saveModelBtn').disabled = true;
+    document.getElementById('selectedModelName').textContent = '—';
+    selectedModel = null;
+  });
+
+  socket.on('save_result', function(data) {
+    showToast(data.message, data.success);
+    if (data.success) {
+      if (selectedAOI && plcIP) {
+        document.getElementById('currentAOI').textContent = selectedAOI;
+      }
+      if (selectedModel) {
+        document.getElementById('currentModel').textContent = selectedModel;
+      }
+    }
+  });
+
+  function searchAOIs() {
+    var ip = document.getElementById('ipInput').value.trim();
+    document.getElementById('plcStatus').textContent = 'Searching…';
+    document.getElementById('plcStatus').className = 'sp-status';
+    socket.emit('search_aois', { ip_address: ip });
+  }
+
+  function selectAOI() {
+    var list = document.getElementById('aoiList');
+    selectedAOI = list.value;
+    var ip = document.getElementById('ipInput').value.trim();
+    document.getElementById('aoiVersion').textContent = 'AOI Version: reading…';
+    socket.emit('select_aoi', { ip_address: ip, aoi_name: selectedAOI });
+  }
+
+  function savePLCSettings() {
+    if (!selectedAOI || !plcIP) return;
+    socket.emit('save_plc_settings', { ip_address: plcIP, aoi_name: selectedAOI });
+  }
+
+  function searchModels() {
+    socket.emit('search_models', {});
+  }
+
+  function selectModel() {
+    var list = document.getElementById('modelList');
+    selectedModel = list.value;
+    document.getElementById('selectedModelName').textContent = selectedModel;
+    document.getElementById('saveModelBtn').disabled = false;
+  }
+
+  function saveModel() {
+    if (!selectedModel) return;
+    socket.emit('save_model_setting', { model_name: selectedModel });
+  }
+
+  function showToast(msg, success) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast' + (success ? '' : ' err');
+    t.style.display = 'block';
+    setTimeout(function() { t.style.display = 'none'; }, 3000);
+  }
+</script>
+</body>
+</html>

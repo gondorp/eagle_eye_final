@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>EagleEye Picture History</title>
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script src="/static/socket.io.min.js"></script>
+  <script src="/static/jquery-4.0.0.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--pageBg); color: var(--pageFg); font-family: Arial, sans-serif; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+    #toolbar {
+      background: var(--toolbarBg);
+      border-bottom: 1px solid var(--toolbarBorder);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    #toolbar strong { color: var(--toolbarTitle); font-size: 14px; }
+    #countLabel { color: var(--panelSubFg); font-size: 12px; margin-left: auto; }
+    button {
+      background: var(--btnBg);
+      color: var(--btnFg);
+      border: 1px solid var(--btnBorder);
+      padding: 4px 12px;
+      cursor: pointer;
+      font-size: 12px;
+      border-radius: 3px;
+    }
+    button:hover { background: var(--btnHoverBg); }
+
+    #gallery {
+      flex: 1;
+      overflow-y: scroll;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+      align-content: start;
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbarThumb) var(--scrollbarTrack);
+    }
+    #gallery::-webkit-scrollbar { display: block; width: 8px; }
+    #gallery::-webkit-scrollbar-track { background: var(--scrollbarTrack); }
+    #gallery::-webkit-scrollbar-thumb { background: var(--scrollbarThumb); border-radius: 4px; }
+    #gallery::-webkit-scrollbar-thumb:hover { background: var(--scrollbarHover); }
+
+    .card {
+      background: var(--cardBg);
+      border: 1px solid var(--cardBorder);
+      border-radius: 4px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .card:hover { border-color: var(--cardHoverBorder); }
+    .card img {
+      width: 100%;
+      display: block;
+      object-fit: cover;
+      height: 140px;
+      background: var(--cardImgBg);
+    }
+    .card-label {
+      padding: 5px 8px;
+      font-size: 11px;
+      color: var(--cardLabelFg);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #empty { display: none; color: var(--emptyFg); text-align: center; padding: 60px; font-size: 14px; grid-column: 1/-1; }
+
+    #modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+    #modal.open { display: flex; }
+    #modalBg { position: absolute; inset: 0; background: rgba(0,0,0,0.88); }
+    #modalContent {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      max-width: 90vw;
+      max-height: 90vh;
+    }
+    #modalImg {
+      max-width: 90vw;
+      max-height: 80vh;
+      object-fit: contain;
+      border: 1px solid var(--panelBorder);
+    }
+    #modalCaption { color: var(--panelLabelFg); font-size: 12px; margin-top: 8px; }
+    #modalNav { display: flex; gap: 12px; margin-top: 10px; }
+    #closeBtn {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 2;
+      background: var(--btnBg);
+      border: 1px solid var(--btnBorder);
+      color: var(--btnFg);
+      font-size: 18px;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border-radius: 4px;
+      line-height: 1;
+    }
+  </style>
+</head>
+<body>
+  <div id="toolbar">
+    <strong>Picture History</strong>
+    <button onclick="loadImages()">&#8635; Refresh</button>
+    <span id="countLabel">0 photos</span>
+  </div>
+
+  <div id="gallery">
+    <div id="empty">No images yet. Trigger the camera to capture.</div>
+  </div>
+
+  <div id="modal">
+    <div id="modalBg" onclick="closeModal()"></div>
+    <button id="closeBtn" onclick="closeModal()">&#10005;</button>
+    <div id="modalContent">
+      <img id="modalImg" src="">
+      <div id="modalCaption"></div>
+      <div id="modalNav">
+        <button onclick="navigate(-1)">&#10094; Prev</button>
+        <button onclick="navigate(1)">Next &#10095;</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var images = [];
+    var currentIndex = -1;
+
+    function formatTimestamp(filename) {
+      var base = filename.replace('.jpg', '');
+      var parts = base.split('_');
+      if (parts.length < 2) return filename;
+      var d = parts[0], t = parts[1];
+      return d.slice(0,4) + '-' + d.slice(4,6) + '-' + d.slice(6,8) +
+             '  ' + t.slice(0,2) + ':' + t.slice(2,4) + ':' + t.slice(4,6);
+    }
+
+    function createCard(filename, prepend) {
+      var ts = formatTimestamp(filename);
+      var card = $('<div class="card">').attr('data-filename', filename);
+      var img = $('<img>').attr('src', '/gallery_image/' + filename).attr('loading', 'lazy').attr('alt', ts);
+      var label = $('<div class="card-label">').text(ts);
+      card.append(img).append(label);
+      card.on('click', function() { openModal(images.indexOf(filename)); });
+      if (prepend) {
+        $('#gallery').prepend(card);
+      } else {
+        $('#gallery').append(card);
+      }
+    }
+
+    function loadImages() {
+      $.getJSON('/gallery_images', function(data) {
+        images = data;
+        $('#gallery').empty();
+        if (images.length === 0) {
+          $('#gallery').append($('#empty').show());
+        } else {
+          $('#empty').hide();
+          images.forEach(function(f) { createCard(f, false); });
+        }
+        $('#countLabel').text(images.length + ' photo' + (images.length !== 1 ? 's' : ''));
+      });
+    }
+
+    function openModal(index) {
+      currentIndex = index;
+      $('#modalImg').attr('src', '/gallery_image/' + images[index]);
+      $('#modalCaption').text(formatTimestamp(images[index]) + '  (' + (index + 1) + ' / ' + images.length + ')');
+      $('#modal').addClass('open');
+    }
+
+    function closeModal() { $('#modal').removeClass('open'); }
+
+    function navigate(dir) {
+      var next = currentIndex + dir;
+      if (next >= 0 && next < images.length) openModal(next);
+    }
+
+    $(document).on('keydown', function(e) {
+      if (!$('#modal').hasClass('open')) return;
+      if (e.key === 'ArrowLeft')  navigate(-1);
+      if (e.key === 'ArrowRight') navigate(1);
+      if (e.key === 'Escape')     closeModal();
+    });
+
+    var socket = io();
+    socket.on('new_gallery_image', function(data) {
+      $('#empty').hide();
+      images.unshift(data.filename);
+      if (images.length > 50) images.pop();
+      createCard(data.filename, true);
+      $('#countLabel').text(images.length + ' photo' + (images.length !== 1 ? 's' : ''));
+    });
+
+    loadImages();
+  </script>
+</body>
+</html>

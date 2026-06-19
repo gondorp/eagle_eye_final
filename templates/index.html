@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script src="/static/theme.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script src="/static/jquery-4.0.0.min.js"></script>
+    <script src="/static/socket.io.min.js"></script>
+    <style>
+        * { -ms-overflow-style: none; scrollbar-width: none; }
+        *::-webkit-scrollbar { display: none; }
+        body { margin: 0; padding: 0; padding-top: 40px; overflow: hidden; }
+        .header { padding: 0 !important; }
+        #topBar {
+            position: fixed; top: 0; left: 0; right: 0; height: 40px;
+            background: var(--topBarBg); z-index: 1;
+            border-bottom: 1px solid var(--topBarBorder);
+        }
+
+        #navToggleBtn {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 1001;
+            background-color: var(--topBarBg);
+            color: white;
+            border: none;
+            font-size: 15px;
+            cursor: pointer;
+            padding: 0 12px;
+            height: 40px;
+        }
+        #navToggleBtn:hover { background-color: var(--accentDark); }
+        #plcStatus, #cameraStatus { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--dotDefault); margin-right: 6px; vertical-align: middle; }
+        #plcStatus.connected, #cameraStatus.connected { background: #2d9e2d; }
+        #plcStatus.disconnected, #cameraStatus.disconnected { background: #c44; }
+
+        #navSidebar {
+            transform-origin: top left;
+            transform: scaleY(1);
+            opacity: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            transition: transform 0.3s ease, opacity 0.3s ease, max-height 0.3s ease;
+            max-height: 100vh;
+        }
+        #navSidebar.nav-hidden {
+            transform: scaleY(0);
+            opacity: 0;
+            max-height: 0;
+        }
+
+        #liveFeedDiv {
+            transform-origin: top center;
+            transform: scaleY(1);
+            opacity: 1;
+            overflow: hidden;
+            transition: transform 0.3s ease, opacity 0.3s ease, max-height 0.3s ease;
+            max-height: 200px;
+        }
+        #liveFeedDiv.live-hidden {
+            transform: scaleY(0);
+            opacity: 0;
+            max-height: 0;
+        }
+    </style>
+</head>
+<body>
+<div id="topBar"></div>
+<button id="navToggleBtn" onclick="toggleNavSidebar()" title="Toggle navigation"><i class="fa-solid fa-bars"></i></button>
+
+<script>
+document.body.style.overflow = 'hidden';
+
+function toggleNavSidebar() {
+  document.getElementById("navSidebar").classList.toggle("nav-hidden");
+}
+
+var controlSocket = io();
+
+
+function toggleLive() {
+  var div = document.getElementById("liveFeedDiv");
+  var btn = document.getElementById("liveToggleBtn");
+  var hidden = div.classList.toggle("live-hidden");
+  btn.innerHTML = hidden
+    ? '<i class="fa-solid fa-play"></i> Show Live'
+    : '<i class="fa-solid fa-pause"></i> Hide Live';
+  controlSocket.emit(hidden ? 'pause_live_feed' : 'resume_live_feed', {});
+  document.getElementById("leakmapFrame").style.height = hidden ? 'calc(100vh - 40px)' : 'calc(85vh - 34px)';
+}
+var sidebarWidths = {
+  aoi_models:      "calc(100vw - 210px)",
+  gallery:         "calc(100vw - 210px)",
+  log_viewer:      "calc(100vw - 210px)",
+  camera_settings: "400px",
+  plc_settings:    "400px"
+};
+var sidebarIds = {
+  aoi_models:      "AOIModelSidebar",
+  gallery:         "GallerySidebar",
+  log_viewer:      "LogSidebar",
+  camera_settings: "CameraSidebar",
+  plc_settings:    "PLCSidebar"
+};
+var iframeIds = {
+  aoi_models:      "iframeSoftware",
+  gallery:         "iframeGallery",
+  log_viewer:      "iframeLog",
+  camera_settings: "iframeCamera",
+  plc_settings:    "iframePLC"
+};
+function openNav(menu) {
+  Object.values(sidebarIds).forEach(function(id) {
+    document.getElementById(id).style.width = "0";
+  });
+  if (!sidebarWidths[menu]) return;
+  document.getElementById(iframeIds[menu]).contentWindow.location.reload();
+  document.getElementById(sidebarIds[menu]).style.width = sidebarWidths[menu];
+}
+function closeNav() {
+  Object.values(sidebarIds).forEach(function(id) {
+    document.getElementById(id).style.width = "0";
+  });
+}
+</script>
+
+
+<div id="AOIModelSidebar" class="sidebar">
+  <a href="javascript:void(0)" class="closebtn" onclick="closeNav()">×</a>
+  <iframe id="iframeSoftware" src="/software_parameter" style="border:none; width:100%; height:100%; display:block;" title="parameter"></iframe>
+</div>
+
+<div id="GallerySidebar" class="sidebar">
+  <a href="javascript:void(0)" class="closebtn" onclick="closeNav()">×</a>
+  <iframe id="iframeGallery" src="/gallery" style="border:none; width:100%; height:100%; display:block;" title="Gallery"></iframe>
+</div>
+
+<div id="LogSidebar" class="sidebar">
+  <a href="javascript:void(0)" class="closebtn" onclick="closeNav()">×</a>
+  <iframe id="iframeLog" src="/log_viewer" style="border:none; width:100%; height:100%; display:block;" title="Log Viewer"></iframe>
+</div>
+
+<div id="CameraSidebar" class="sidebar">
+  <a href="javascript:void(0)" class="closebtn" onclick="closeNav()">×</a>
+  <iframe id="iframeCamera" src="/camera_settings" style="border:none; width:100%; height:100%; display:block;" title="Camera Settings"></iframe>
+</div>
+
+<div id="PLCSidebar" class="sidebar">
+  <a href="javascript:void(0)" class="closebtn" onclick="closeNav()">×</a>
+  <iframe id="iframePLC" src="/plc_settings" style="border:none; width:100%; height:100%; display:block;" title="PLC Settings"></iframe>
+</div>
+
+<div id="liveFeedDiv" class="header" style="display: flex; justify-content: center;">
+    <iframe src="/live" style="border:none; display:block; height: calc(15vh - 6px);" width="100%" title="Live" scrolling="no"></iframe>
+</div>
+
+<div class="sidebar_nav" id="navSidebar">
+  <button class="openbtn" id="liveToggleBtn" onclick="toggleLive()" style="float: left;"><i class="fa-solid fa-pause"></i> Hide Live</button>  <br>
+<button class="openbtn" onclick="openNav('camera_settings')" style="float: left;"><span id="cameraStatus"></span><i class="fa-solid fa-camera"></i> Camera</button>  <br>
+  <button class="openbtn" onclick="openNav('plc_settings')" style="float: left;"><span id="plcStatus"></span><i class="fa-solid fa-microchip"></i> PLC</button>  <br>
+  <button class="openbtn" onclick="openNav('gallery')" style="float: left;"><i class="fa-solid fa-images"></i> Picture History</button>  <br>
+  <button class="openbtn" onclick="openNav('log_viewer')" style="float: left;"><i class="fa-solid fa-scroll"></i> Log Viewer</button>  <br>
+  <button class="openbtn" onclick="openNav('aoi_models')" style="float: left;"><i class="fa-solid fa-gears"></i> AOI/Models</button><br>
+
+</div>
+
+<script>
+  function updatePLCStatus() {
+    $.getJSON('/plc_status', function(data) {
+      document.getElementById('plcStatus').className = data.connected ? 'connected' : 'disconnected';
+    });
+  }
+
+  function updateCameraStatus() {
+    $.getJSON('/camera_status', function(data) {
+      document.getElementById('cameraStatus').className = data.connected ? 'connected' : 'disconnected';
+    });
+  }
+
+  controlSocket.on('camera_status_change', function(data) {
+    document.getElementById('cameraStatus').className = data.connected ? 'connected' : 'disconnected';
+  });
+
+  $(document).ready(function() {
+        updatePLCStatus();
+        updateCameraStatus();
+        setInterval(updatePLCStatus, 5000);
+        setInterval(updateCameraStatus, 5000);
+  });
+
+  window.addEventListener('message', function(e) {
+    if (e.data && e.data.type === 'app-theme') {
+      document.documentElement.setAttribute('data-theme', e.data.value);
+      document.querySelectorAll('iframe').forEach(function(f) {
+        try { f.contentWindow.postMessage(e.data, '*'); } catch(ex) {}
+      });
+    }
+  });
+</script>
+
+<div style="display: flex; justify-content: center;">
+    <iframe id="leakmapFrame" src="/leakmap" style="border:none; display:block; height: calc(85vh - 34px);" width="100%" title="Map" scrolling="no"></iframe>
+</div>
+</body>
+</html>

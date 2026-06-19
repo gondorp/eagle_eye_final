@@ -1,0 +1,38 @@
+<html>
+  <head>
+    <title>Leak Detection leakmap Feed</title>
+    <script src="/static/theme.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <script src="/static/jquery-4.0.0.min.js"></script>
+    <script src="/static/socket.io.min.js"></script>
+    <style>
+      * { -ms-overflow-style: none; scrollbar-width: none; }
+      *::-webkit-scrollbar { display: none; }
+      body { margin: 0; padding: 0; overflow: hidden; background: var(--pageBg); display: flex; justify-content: center; align-items: center; height: 100vh; }
+      #imagebox { max-width: 100%; max-height: 100vh; width: auto; height: auto; display: block; }
+    </style>
+  </head>
+  <body>
+    <div id='mainPic' class="fadeable" style="text-align: center;">
+      <img id="imagebox">
+    </div>
+
+      
+  <script>
+    window.addEventListener('message', function(e) {
+      if (e.data && e.data.type === 'app-theme') {
+        document.documentElement.setAttribute('data-theme', e.data.value);
+      }
+    });
+
+    var socket = io();
+    socket.on('connect', function() {
+      socket.emit('res_img_feed', {data: 'connected'});
+    });
+    socket.on('img_display', function(data) {
+      document.getElementById('imagebox').src = data;
+    });
+  </script>
+  </body>
+</html>
+

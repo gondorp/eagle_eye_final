@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <title>Chart.js</title>
+</head>
+<body>
+    <label for="charttitle"><h1 style="text-align: left; color: white;">Defect Over Time:</h1></label><br>
+    <div style="height: 50vh; width: 50%;">
+        <canvas id="myChart"></canvas>
+    </div>
+    <script>
+        const labels = JSON.parse('{{ labels | tojson | safe }}');
+        const chartLeakData = JSON.parse('{{ ldata | tojson | safe }}');
+        const chartNoLeakData = JSON.parse('{{ nldata | tojson | safe }}');
+
+        const data = {
+            labels: labels,
+            datasets: [
+            {
+                label: 'Leakers',
+                backgroundColor: 'rgb(255, 99, 132)',
+                borderColor: 'rgb(255, 99, 132)',
+                data: chartLeakData,
+            },
+            {
+                label: 'Non Leakers',
+                backgroundColor: 'rgb(54, 162, 235)',
+                borderColor: 'rgb(54, 162, 235)',
+                data: chartNoLeakData, // Example transformation for resolved defects
+            },
+            ]
+        };
+
+        const config = {
+            type: 'bar',
+            data: data,
+            options: { 
+                title: {
+                    display: true,
+                    text: 'Defects Over Time',
+                    fontColor: 'white'
+                },
+                maintainAspectRatio: false }
+        };
+
+        const myChart = new Chart(
+            document.getElementById('myChart'),
+            config
+        );
+    </script>
+</body>
+</html>

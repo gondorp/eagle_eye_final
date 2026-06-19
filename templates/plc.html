@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script src="/static/jquery-4.0.0.min.js"></script>
+  <style>
+    * { -ms-overflow-style: none; scrollbar-width: none; }
+    *::-webkit-scrollbar { display: none; }
+    body { margin: 0; padding: 12px; background: var(--pageBg); color: var(--pageFg); font: 15px/1.5 "Open Sans", sans-serif; }
+    h3 { margin: 0 0 14px 0; color: var(--panelHeadFg); font-size: 16px; text-align: center; border-bottom: 1px solid var(--panelHeadBorder); padding-bottom: 8px; }
+
+    .status-row {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--statusBg); border: 1px solid var(--statusBorder); border-radius: 3px;
+      padding: 10px 12px; margin-bottom: 10px;
+    }
+    .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--dotDefault); flex-shrink: 0; }
+    .dot.connected    { background: #4c4; }
+    .dot.disconnected { background: #c44; }
+    .dot.connecting   { background: #fa0; animation: blink 1s infinite; }
+    @keyframes blink { 50% { opacity: 0.3; } }
+
+    .label { color: var(--panelLabelFg); font-size: 12px; min-width: 80px; }
+    .value { color: var(--panelValueFg); font-size: 13px; font-family: monospace; }
+
+    .btn-row { display: flex; gap: 10px; margin-top: 14px; }
+    .btn {
+      flex: 1; padding: 10px; border: 1px solid var(--btnBorder); border-radius: 3px;
+      font-size: 13px; cursor: pointer; color: var(--btnFg); background: var(--btnBg);
+    }
+    .btn-connect    { background: var(--btnConnectBg); border-color: var(--btnConnectBorder); color: #e0e0e0; }
+    .btn-connect:hover    { background: var(--btnConnectHover); }
+    .btn-disconnect { background: var(--btnDisconnectBg); border-color: var(--btnDisconnectBorder); color: #e0e0e0; }
+    .btn-disconnect:hover { background: var(--btnDisconnectHover); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .info-block { margin-top: 10px; }
+    .info-row { display: flex; padding: 6px 0; border-bottom: 1px solid var(--panelBorder); font-size: 13px; }
+    .info-row:last-child { border-bottom: none; }
+    .info-row .label { color: var(--panelLabelFg); min-width: 130px; }
+
+    .section-title {
+      font-size: 11px; color: var(--panelSubFg); text-transform: uppercase; letter-spacing: 0.05em;
+      margin: 16px 0 6px 0; border-top: 1px solid var(--panelBorder); padding-top: 8px;
+    }
+
+    .param-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .param-table td { padding: 5px 4px; border-bottom: 1px solid var(--panelBorder); }
+    .param-table td:first-child { color: var(--panelLabelFg); width: 60%; }
+    .param-table td:last-child  { color: var(--panelValueFg); font-family: monospace; text-align: right; }
+    .param-table tr:last-child td { border-bottom: none; }
+    .no-data { color: var(--emptyFg); font-size: 12px; font-style: italic; padding: 8px 0; }
+  </style>
+</head>
+<body>
+<h3>PLC</h3>
+
+<div class="status-row">
+  <div class="dot" id="statusDot"></div>
+  <span class="label">Status</span>
+  <span class="value" id="statusText">—</span>
+</div>
+
+<div class="info-block">
+  <div class="info-row">
+    <span class="label">IP Address</span>
+    <span class="value" id="plcIp">—</span>
+  </div>
+  <div class="info-row">
+    <span class="label">AOI Name</span>
+    <span class="value" id="plcAoi">—</span>
+  </div>
+</div>
+
+<div class="btn-row">
+  <button class="btn btn-connect" id="btnConnect" onclick="connectPLC()">Connect</button>
+  <button class="btn btn-disconnect" id="btnDisconnect" onclick="disconnectPLC()">Disconnect</button>
+</div>
+
+<div class="section-title">Parameters</div>
+<div id="paramContent">
+  <span class="no-data">Not connected</span>
+</div>
+
+<script>
+  function updateStatus() {
+    $.getJSON('/plc_status', function(data) {
+      var dot  = document.getElementById('statusDot');
+      var text = document.getElementById('statusText');
+
+      document.getElementById('plcIp').textContent  = data.ip  || '—';
+      document.getElementById('plcAoi').textContent = data.aoi || '—';
+
+      if (data.connected) {
+        dot.className    = 'dot connected';
+        text.textContent = 'Connected';
+      } else {
+        dot.className    = 'dot disconnected';
+        text.textContent = 'Disconnected';
+      }
+
+      var container = document.getElementById('paramContent');
+      if (data.connected && data.params && Object.keys(data.params).length) {
+        var p = data.params;
+        container.innerHTML =
+          '<table class="param-table">' +
+          '<tr><td>Conveyor Speed</td><td>'  + p.conveyor_spd  + ' mm/s</td></tr>' +
+          '<tr><td>Part Width</td><td>'      + p.width         + ' mm</td></tr>' +
+          '<tr><td>Part Length</td><td>'     + p.length        + ' mm</td></tr>' +
+          '<tr><td>Exposure</td><td>'        + p.exposure      + ' µs</td></tr>' +
+          '<tr><td>Gain</td><td>'            + p.gain          + ' dB</td></tr>' +
+          '<tr><td>Pixels / mm</td><td>'     + p.cam_pxlmm     + '</td></tr>' +
+          '<tr><td>Defect Confidence</td><td>' + p.defcon      + ' %</td></tr>' +
+          '<tr><td>Box Thickness</td><td>'   + p.boxthickness  + ' px</td></tr>' +
+          '<tr><td>Box X Offset</td><td>'    + p.boxhor        + ' px</td></tr>' +
+          '<tr><td>Box Y Offset</td><td>'    + p.boxvert       + ' px</td></tr>' +
+          '</table>';
+      } else {
+        container.innerHTML = '<span class="no-data">Not connected</span>';
+      }
+    });
+  }
+
+  function connectPLC() {
+    var btn = document.getElementById('btnConnect');
+    btn.disabled = true;
+    btn.textContent = 'Connecting…';
+    var dot  = document.getElementById('statusDot');
+    var text = document.getElementById('statusText');
+    dot.className    = 'dot connecting';
+    text.textContent = 'Connecting…';
+    $.ajax({
+      type: 'POST', url: '/plc_connect',
+      success: function() {
+        var polls = 0;
+        var poll = setInterval(function() {
+          polls++;
+          updateStatus();
+          $.getJSON('/plc_status', function(data) {
+            if (data.connected || polls >= 5) {
+              clearInterval(poll);
+              btn.disabled = false;
+              btn.textContent = 'Connect';
+            }
+          });
+        }, 3000);
+      },
+      error: function() { btn.disabled = false; btn.textContent = 'Connect'; updateStatus(); }
+    });
+  }
+
+  function disconnectPLC() {
+    var btn = document.getElementById('btnDisconnect');
+    btn.disabled = true;
+    $.ajax({
+      type: 'POST', url: '/plc_disconnect',
+      success: function() {
+        setTimeout(function() { updateStatus(); btn.disabled = false; }, 1000);
+      },
+      error: function() { btn.disabled = false; updateStatus(); }
+    });
+  }
+
+  updateStatus();
+  setInterval(updateStatus, 3000);
+</script>
+</body>
+</html>

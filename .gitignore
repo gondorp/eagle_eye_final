@@ -1,0 +1,29 @@
+# Python virtual environment
+.venv/
+venv/
+env/
+
+# Large binary/SDK directories
+VimbaX_2026-1/
+VimbaX_Setup-2026-1-Linux_ARM64.tar.gz
+
+# Resources (257MB - too large for GitHub; host separately if needed)
+Resources/
+
+# Temporary files
+temp_picture/
+__pycache__/
+*.pyc
+*.pyo
+
+# Logs
+*.log
+*.log.*
+
+# Python packaging artifacts
+*.egg-info/
+dist/
+build/
+
+# Docker
+.env

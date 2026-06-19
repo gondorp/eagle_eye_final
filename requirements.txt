@@ -1,0 +1,26 @@
+# Web server
+flask
+flask-socketio
+
+# Image processing
+# opencv: DO NOT pip install on Jetson — use system python3-opencv (CUDA-enabled)
+# For local Windows/Linux dev only:
+#   pip install opencv-python
+numpy
+
+# AI inference
+ultralytics==8.3.198
+
+# Camera (requires Vimba X SDK installed separately)
+# Download VimbaX_Setup-*-Linux_ARM64.tar.gz from Allied Vision
+vmbpy==1.1.1
+
+# PLC communication
+pycomm3
+
+# HTTP utilities
+requests
+
+# PyTorch / torchvision — pre-installed by JetPack on Orin, do NOT reinstall
+# For local Windows/Linux dev:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
