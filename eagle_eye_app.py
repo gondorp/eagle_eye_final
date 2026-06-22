@@ -23,13 +23,18 @@ from pycomm3 import LogixDriver
 import shutil
 from flask import Flask, render_template, request, redirect, url_for, Response, jsonify, send_from_directory
 from flask_socketio import SocketIO, emit
+from werkzeug.utils import secure_filename
 import base64
+import socket
+import paramiko
 
 #setup the webserver
 app = Flask(__name__)
+app.config['MAX_CONTENT_LENGTH'] = 1024 * 1024 * 1024  # 1 GB, YOLO models can be large
 socketio = SocketIO(app, async_mode='threading')
 live_feed_active = True
 log_buffer = deque(maxlen=200)
+ssh_sessions = {}
 
 #Camera Constants
 FRAME_HEIGHT = 200
@@ -162,18 +167,17 @@ class DBHandler():
         con.close()
         return MODELNAME
 
-DEVICE = 'cuda' if torch.cuda.is_available() else 'cpu'
-
 class AIimageProcess():
     def __init__(self):
         self.FONT = cv2.FONT_HERSHEY_SIMPLEX
         self.ai_server_running=True
         self.defectconfidence=30
-        logging.info(f'Using device: {DEVICE}')
+        device = 'cuda-GPU' if torch.cuda.is_available() else 'cpu'
+        logging.info(f'Using device: {device}')
 
     def get_ai_display(self, file_path):
         logging.info('Retrieving AI display image')
-        results = MODEL.predict(file_path, imgsz=800, conf=self.defectconfidence/100, device=DEVICE)
+        results = MODEL.predict(file_path, imgsz=800, conf=self.defectconfidence/100)
         defect_count=0
         total_confidence = 0
         #annotated_image = results[0].plot(conf=True, labels=False)
@@ -549,7 +553,7 @@ class VimbaCamHandler(threading.Thread):
             IO_obj.leak.value = (ret_leak == 'Leak Found')
             border = leakmapobj.draw_boarder(img, ret_leak == 'Leak Found')
             leakmapobj.save_img(border, IMGPROPIC)
-            save_gallery_image()
+            save_gallery_image(ret_leak == 'Leak Found')
             display_img_frames()
 
     def resize_for_display(self, display, scale_percent):
@@ -583,18 +587,12 @@ class VimbaCamHandler(threading.Thread):
                         IO_obj.camera_ready.value = True
                         self.camera_state = 'Running'
                         logging.info('Camera started')
-                        consecutive_empty = 0
                         while self.alive:
                             IO_obj.camera_ready.value = True
                             try:
                                 display = self.get_image()
-                                consecutive_empty = 0
                             except Empty:
-                                consecutive_empty += 1
-                                if consecutive_empty >= 5:  # ~10 s without a frame
-                                    logging.warning('Camera not responding — physical disconnect assumed')
-                                    break
-                                continue
+                                continue  # idle — camera still connected
                             if display is None:
                                 break
                             if IO_obj.camera_event.is_set() or self.leak_detect_st:
@@ -629,10 +627,6 @@ class VimbaCamHandler(threading.Thread):
         self.camera_state = 'Disconnected'
         with self.live_view_lock:
             self.live_view = self.create_dummy_frame()
-        try:
-            socketio.emit('camera_status_change', {'connected': False, 'state': 'Disconnected'})
-        except Exception:
-            pass
 
     def stop(self):
         self.alive = False
@@ -785,15 +779,16 @@ def _drain_plc_log_queue():
             except Exception:
                 pass
 
-def save_gallery_image():
+def save_gallery_image(leak_found):
     os.makedirs(GALLERY_DIR, exist_ok=True)
     timestamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
-    filename = f"{timestamp}.jpg"
+    suffix = 'BAD' if leak_found else 'GOOD'
+    filename = f"{timestamp}_{suffix}.jpg"
     shutil.copy2(IMGPROPIC, os.path.join(GALLERY_DIR, filename))
     files = sorted(f for f in os.listdir(GALLERY_DIR) if f.endswith('.jpg'))
     while len(files) > GALLERY_MAX:
         os.remove(os.path.join(GALLERY_DIR, files.pop(0)))
-    socketio.emit('new_gallery_image', {'filename': filename})
+    socketio.emit('new_gallery_image', {'filename': filename, 'leak_found': leak_found})
 
 def display_img_frames():
     ImgProcframe = cv2.imread(IMGPROPIC, cv2.IMREAD_COLOR)
@@ -958,6 +953,27 @@ def on_search_models(_):
     models = sorted([f for f in os.listdir(R_PATH) if f.endswith('.pt')], reverse=True)
     emit('models_list', {'models': models})
 
+@app.route('/upload_model', methods=['POST'])
+def upload_model():
+    if 'model_file' not in request.files:
+        return jsonify({'success': False, 'message': 'No file provided'}), 400
+    file = request.files['model_file']
+    if file.filename == '':
+        return jsonify({'success': False, 'message': 'No file selected'}), 400
+    filename = secure_filename(file.filename)
+    if not filename.lower().endswith('.pt'):
+        return jsonify({'success': False, 'message': 'Only .pt model files are allowed'}), 400
+    dest = os.path.join(R_PATH, filename)
+    if os.path.exists(dest):
+        return jsonify({'success': False, 'message': f'"{filename}" already exists'}), 409
+    try:
+        file.save(dest)
+    except Exception as e:
+        logging.error(f'Model upload failed: {e}')
+        return jsonify({'success': False, 'message': str(e)}), 500
+    logging.info(f'Uploaded new AI model: {filename}')
+    return jsonify({'success': True, 'message': f'Uploaded "{filename}"', 'filename': filename})
+
 @socketio.on('search_aois')
 def on_search_aois(data):
     ip_address = data.get('ip_address', '')
@@ -1015,10 +1031,15 @@ def gallery():
 def gallery_images():
     if not os.path.exists(GALLERY_DIR):
         return jsonify([])
+    filt = request.args.get('filter', 'all')
     files = sorted(
         (f for f in os.listdir(GALLERY_DIR) if f.endswith('.jpg')),
         reverse=True
     )
+    if filt == 'good':
+        files = [f for f in files if '_GOOD' in f]
+    elif filt == 'bad':
+        files = [f for f in files if '_BAD' in f]
     return jsonify(files)
 
 @app.route('/gallery_image/<filename>')
@@ -1032,6 +1053,95 @@ def log_viewer():
 @socketio.on('request_log_history')
 def on_request_log_history(_):
     emit('log_history', {'messages': list(log_buffer)})
+
+@app.route('/ssh_terminal')
+def ssh_terminal():
+    return render_template('terminal.html')
+
+def _close_ssh_session(sid):
+    session = ssh_sessions.pop(sid, None)
+    if session:
+        try:
+            session['channel'].close()
+        except Exception:
+            pass
+        try:
+            session['client'].close()
+        except Exception:
+            pass
+
+def _ssh_reader(sid, channel):
+    while ssh_sessions.get(sid, {}).get('channel') is channel:
+        try:
+            data = channel.recv(4096)
+        except socket.timeout:
+            continue
+        except Exception:
+            break
+        if not data:
+            break
+        socketio.emit('ssh_output', data.decode('utf-8', errors='replace'), room=sid)
+    if ssh_sessions.get(sid, {}).get('channel') is channel:
+        socketio.emit('ssh_status', {'connected': False, 'message': 'Connection closed'}, room=sid)
+        ssh_sessions.pop(sid, None)
+
+@socketio.on('ssh_connect')
+def on_ssh_connect(data):
+    sid = request.sid
+    _close_ssh_session(sid)
+
+    host = (data.get('host') or '').strip()
+    username = (data.get('username') or '').strip()
+    password = data.get('password') or ''
+    try:
+        port = int(data.get('port') or 22)
+    except ValueError:
+        port = 22
+
+    if not host or not username:
+        emit('ssh_status', {'connected': False, 'message': 'Host and username are required'})
+        return
+
+    client = paramiko.SSHClient()
+    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    try:
+        client.connect(host, port=port, username=username, password=password, timeout=8)
+    except Exception as e:
+        emit('ssh_status', {'connected': False, 'message': str(e)})
+        return
+
+    channel = client.invoke_shell(term='xterm-256color')
+    channel.settimeout(1.0)
+    ssh_sessions[sid] = {'client': client, 'channel': channel}
+    emit('ssh_status', {'connected': True, 'message': f'Connected to {username}@{host}'})
+    socketio.start_background_task(_ssh_reader, sid, channel)
+
+@socketio.on('ssh_input')
+def on_ssh_input(data):
+    session = ssh_sessions.get(request.sid)
+    if session:
+        try:
+            session['channel'].send(data)
+        except Exception:
+            pass
+
+@socketio.on('ssh_resize')
+def on_ssh_resize(data):
+    session = ssh_sessions.get(request.sid)
+    if session:
+        try:
+            session['channel'].resize_pty(width=int(data.get('cols', 80)), height=int(data.get('rows', 24)))
+        except Exception:
+            pass
+
+@socketio.on('ssh_disconnect_session')
+def on_ssh_disconnect_session(_):
+    _close_ssh_session(request.sid)
+    emit('ssh_status', {'connected': False, 'message': 'Disconnected'})
+
+@socketio.on('disconnect')
+def on_socketio_disconnect():
+    _close_ssh_session(request.sid)
 
 if __name__ == '__main__':
     multiprocessing.freeze_support()
@@ -1048,9 +1158,8 @@ if __name__ == '__main__':
     PLC_IP, AOI=leakmapobj.db_get_plc_settings()
     model_name=leakmapobj.db_get_aimodel()
     MODEL = YOLO(os.path.join(R_PATH, model_name))
-    MODEL.to(DEVICE)
     IO_obj=PLC(PLC_IP, AOI)
     plc_log_thread = threading.Thread(target=_drain_plc_log_queue, daemon=True)
     plc_log_thread.start()
     cameraobj=VimbaCamHandler()
-    socketio.run(app, debug=True, port=8000, host='0.0.0.0', allow_unsafe_werkzeug=True)
+    socketio.run(app, debug=True, port=8000, host='0.0.0.0')

@@ -94,21 +94,24 @@ var sidebarWidths = {
   gallery:         "calc(100vw - 210px)",
   log_viewer:      "calc(100vw - 210px)",
   camera_settings: "400px",
-  plc_settings:    "400px"
+  plc_settings:    "400px",
+  ssh_terminal:    "calc(100vw - 210px)"
 };
 var sidebarIds = {
   aoi_models:      "AOIModelSidebar",
   gallery:         "GallerySidebar",
   log_viewer:      "LogSidebar",
   camera_settings: "CameraSidebar",
-  plc_settings:    "PLCSidebar"
+  plc_settings:    "PLCSidebar",
+  ssh_terminal:    "TerminalSidebar"
 };
 var iframeIds = {
   aoi_models:      "iframeSoftware",
   gallery:         "iframeGallery",
   log_viewer:      "iframeLog",
   camera_settings: "iframeCamera",
-  plc_settings:    "iframePLC"
+  plc_settings:    "iframePLC",
+  ssh_terminal:    "iframeTerminal"
 };
 function openNav(menu) {
   Object.values(sidebarIds).forEach(function(id) {
@@ -151,6 +154,11 @@ function closeNav() {
   <iframe id="iframePLC" src="/plc_settings" style="border:none; width:100%; height:100%; display:block;" title="PLC Settings"></iframe>
 </div>
 
+<div id="TerminalSidebar" class="sidebar">
+  <a href="javascript:void(0)" class="closebtn" onclick="closeNav()">×</a>
+  <iframe id="iframeTerminal" src="/ssh_terminal" style="border:none; width:100%; height:100%; display:block;" title="SSH Terminal"></iframe>
+</div>
+
 <div id="liveFeedDiv" class="header" style="display: flex; justify-content: center;">
     <iframe src="/live" style="border:none; display:block; height: calc(15vh - 6px);" width="100%" title="Live" scrolling="no"></iframe>
 </div>
@@ -162,6 +170,7 @@ function closeNav() {
   <button class="openbtn" onclick="openNav('gallery')" style="float: left;"><i class="fa-solid fa-images"></i> Picture History</button>  <br>
   <button class="openbtn" onclick="openNav('log_viewer')" style="float: left;"><i class="fa-solid fa-scroll"></i> Log Viewer</button>  <br>
   <button class="openbtn" onclick="openNav('aoi_models')" style="float: left;"><i class="fa-solid fa-gears"></i> AOI/Models</button><br>
+  <button class="openbtn" onclick="openNav('ssh_terminal')" style="float: left;"><i class="fa-solid fa-terminal"></i> Terminal</button><br>
 
 </div>
 
@@ -177,10 +186,6 @@ function closeNav() {
       document.getElementById('cameraStatus').className = data.connected ? 'connected' : 'disconnected';
     });
   }
-
-  controlSocket.on('camera_status_change', function(data) {
-    document.getElementById('cameraStatus').className = data.connected ? 'connected' : 'disconnected';
-  });
 
   $(document).ready(function() {
         updatePLCStatus();

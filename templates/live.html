@@ -7,8 +7,8 @@
     <style>
       * { -ms-overflow-style: none; scrollbar-width: none; }
       *::-webkit-scrollbar { display: none; }
-      body { margin: 0; padding: 10px 0 0 0; overflow: hidden; background: var(--pageBg); display: flex; justify-content: center; align-items: flex-start; height: 100vh; }
-      #imagebox { max-width: 100%; max-height: 100vh; width: auto; height: auto; display: block; }
+      body { margin: 0; padding: 0; overflow: hidden; background: var(--pageBg); display: flex; justify-content: center; align-items: flex-start; height: 100vh; }
+      #imagebox { max-width: calc(100% - 20px); max-height: calc(100vh - 20px); width: auto; height: auto; display: block; margin: 10px; }
       #imagebox.scanning {
         box-shadow: 0 0 0 4px red;
         transition: box-shadow 0.2s ease;

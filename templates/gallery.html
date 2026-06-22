@@ -32,6 +32,9 @@
     }
     button:hover { background: var(--btnHoverBg); }
 
+    #filterGroup { display: flex; gap: 6px; }
+    .filter-btn.active { background: var(--btnActiveBg); border-color: var(--btnActiveBorder); color: var(--btnActiveFg); }
+
     #gallery {
       flex: 1;
       overflow-y: scroll;
@@ -57,6 +60,8 @@
       transition: border-color 0.15s;
     }
     .card:hover { border-color: var(--cardHoverBorder); }
+    .card.bad { border-color: #c44; }
+    .card.good { border-color: #4c4; }
     .card img {
       width: 100%;
       display: block;
@@ -122,6 +127,11 @@
 <body>
   <div id="toolbar">
     <strong>Picture History</strong>
+    <div id="filterGroup">
+      <button class="filter-btn active" data-filter="all" onclick="setFilter('all')">All</button>
+      <button class="filter-btn" data-filter="good" onclick="setFilter('good')">Good</button>
+      <button class="filter-btn" data-filter="bad" onclick="setFilter('bad')">Bad</button>
+    </div>
     <button onclick="loadImages()">&#8635; Refresh</button>
     <span id="countLabel">0 photos</span>
   </div>
@@ -146,6 +156,21 @@
   <script>
     var images = [];
     var currentIndex = -1;
+    var currentFilter = 'all';
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      document.querySelectorAll('.filter-btn').forEach(function(btn) {
+        btn.classList.toggle('active', btn.dataset.filter === filter);
+      });
+      loadImages();
+    }
+
+    function matchesFilter(filename) {
+      if (currentFilter === 'good') return filename.indexOf('_GOOD') !== -1;
+      if (currentFilter === 'bad')  return filename.indexOf('_BAD') !== -1;
+      return true;
+    }
 
     function formatTimestamp(filename) {
       var base = filename.replace('.jpg', '');
@@ -159,6 +184,8 @@
     function createCard(filename, prepend) {
       var ts = formatTimestamp(filename);
       var card = $('<div class="card">').attr('data-filename', filename);
+      if (filename.indexOf('_BAD') !== -1) card.addClass('bad');
+      if (filename.indexOf('_GOOD') !== -1) card.addClass('good');
       var img = $('<img>').attr('src', '/gallery_image/' + filename).attr('loading', 'lazy').attr('alt', ts);
       var label = $('<div class="card-label">').text(ts);
       card.append(img).append(label);
@@ -171,7 +198,7 @@
     }
 
     function loadImages() {
-      $.getJSON('/gallery_images', function(data) {
+      $.getJSON('/gallery_images?filter=' + currentFilter, function(data) {
         images = data;
         $('#gallery').empty();
         if (images.length === 0) {
@@ -186,8 +213,10 @@
 
     function openModal(index) {
       currentIndex = index;
-      $('#modalImg').attr('src', '/gallery_image/' + images[index]);
-      $('#modalCaption').text(formatTimestamp(images[index]) + '  (' + (index + 1) + ' / ' + images.length + ')');
+      var filename = images[index];
+      var resultLabel = filename.indexOf('_BAD') !== -1 ? ' — BAD' : (filename.indexOf('_GOOD') !== -1 ? ' — GOOD' : '');
+      $('#modalImg').attr('src', '/gallery_image/' + filename);
+      $('#modalCaption').text(formatTimestamp(filename) + resultLabel + '  (' + (index + 1) + ' / ' + images.length + ')');
       $('#modal').addClass('open');
     }
 
@@ -207,6 +236,7 @@
 
     var socket = io();
     socket.on('new_gallery_image', function(data) {
+      if (!matchesFilter(data.filename)) return;
       $('#empty').hide();
       images.unshift(data.filename);
       if (images.length > 50) images.pop();

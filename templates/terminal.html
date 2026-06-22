@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>SSH Terminal</title>
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="/static/xterm.min.css">
+  <script src="/static/jquery-4.0.0.min.js"></script>
+  <script src="/static/socket.io.min.js"></script>
+  <script src="/static/xterm.min.js"></script>
+  <script src="/static/xterm-addon-fit.min.js"></script>
+  <style>
+    * { -ms-overflow-style: none; scrollbar-width: none; }
+    *::-webkit-scrollbar { display: none; }
+    body {
+      margin: 0; padding: 12px; box-sizing: border-box;
+      background: var(--pageBg); color: var(--pageFg);
+      font: 14px/1.5 "Open Sans", sans-serif;
+      display: flex; flex-direction: column; height: 100vh;
+    }
+
+    h3 { margin: 0 0 10px 0; color: var(--panelHeadFg); font-size: 16px; text-align: center; border-bottom: 1px solid var(--panelHeadBorder); padding-bottom: 8px; }
+
+    #connectForm {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center;
+      background: var(--panelBg); border: 1px solid var(--panelBorder); border-radius: 4px; padding: 10px;
+    }
+    #connectForm input {
+      background: var(--inputBg); border: 1px solid var(--inputBorder); color: var(--inputFg);
+      padding: 6px 8px; border-radius: 3px; font-size: 12px;
+    }
+    #connectForm input.host { flex: 2; min-width: 110px; }
+    #connectForm input.port { width: 55px; }
+    #connectForm input.user { flex: 1; min-width: 90px; }
+    #connectForm input.pass { flex: 1; min-width: 90px; }
+
+    .btn {
+      padding: 6px 14px; border: 1px solid var(--btnBorder); border-radius: 3px;
+      background: var(--btnBg); color: var(--btnFg); cursor: pointer; font-size: 12px;
+    }
+    .btn:hover { background: var(--btnHoverBg); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-connect { background: var(--btnConnectBg); border-color: var(--btnConnectBorder); color: #e0e0e0; }
+    .btn-connect:hover { background: var(--btnConnectHover); }
+    .btn-disconnect { background: var(--btnDisconnectBg); border-color: var(--btnDisconnectBorder); color: #e0e0e0; }
+    .btn-disconnect:hover { background: var(--btnDisconnectHover); }
+
+    #statusBar { font-size: 11px; color: var(--panelLabelFg); margin-bottom: 8px; }
+    #statusBar.connected { color: #2d9e2d; }
+    #statusBar.error { color: #c44; }
+
+    #terminalOutput {
+      flex: 1;
+      background: #000;
+      padding: 10px;
+      border-radius: 4px;
+      border: 1px solid var(--panelBorder);
+      overflow: hidden;
+    }
+    #terminalOutput .xterm { height: 100%; }
+  </style>
+</head>
+<body>
+  <h3><i class="fa-solid fa-terminal"></i> SSH Terminal</h3>
+
+  <div id="connectForm">
+    <input type="text" id="hostInput" class="host" placeholder="Host (e.g. 127.0.0.1)" value="127.0.0.1">
+    <input type="text" id="portInput" class="port" placeholder="Port" value="22">
+    <input type="text" id="userInput" class="user" placeholder="Username" autocomplete="username">
+    <input type="password" id="passInput" class="pass" placeholder="Password" autocomplete="current-password">
+    <button class="btn btn-connect" id="connectBtn" onclick="connectSSH()">Connect</button>
+    <button class="btn btn-disconnect" id="disconnectBtn" onclick="disconnectSSH()" disabled>Disconnect</button>
+  </div>
+
+  <div id="statusBar">Not connected</div>
+
+  <div id="terminalOutput"></div>
+
+  <script>
+    var socket = io();
+    var connected = false;
+
+    var term = new Terminal({
+      cursorBlink: true,
+      fontFamily: "'Courier New', monospace",
+      fontSize: 13,
+      theme: { background: '#000000', foreground: '#dddddd' }
+    });
+    var fitAddon = new FitAddon.FitAddon();
+    term.loadAddon(fitAddon);
+    term.open(document.getElementById('terminalOutput'));
+    fitAddon.fit();
+
+    function sendResize() {
+      socket.emit('ssh_resize', { cols: term.cols, rows: term.rows });
+    }
+
+    window.addEventListener('resize', function() {
+      fitAddon.fit();
+      if (connected) { sendResize(); }
+    });
+
+    function setStatus(text, cls) {
+      var bar = document.getElementById('statusBar');
+      bar.textContent = text;
+      bar.className = cls || '';
+    }
+
+    function connectSSH() {
+      var host = document.getElementById('hostInput').value.trim();
+      var port = document.getElementById('portInput').value.trim();
+      var username = document.getElementById('userInput').value.trim();
+      var password = document.getElementById('passInput').value;
+      if (!host || !username) {
+        setStatus('Host and username are required', 'error');
+        return;
+      }
+      document.getElementById('connectBtn').disabled = true;
+      setStatus('Connecting…');
+      socket.emit('ssh_connect', { host: host, port: port, username: username, password: password });
+    }
+
+    function disconnectSSH() {
+      socket.emit('ssh_disconnect_session', {});
+    }
+
+    socket.on('ssh_status', function(data) {
+      connected = !!data.connected;
+      document.getElementById('connectBtn').disabled = connected;
+      document.getElementById('disconnectBtn').disabled = !connected;
+      setStatus(data.message, connected ? 'connected' : 'error');
+      if (connected) {
+        term.reset();
+        fitAddon.fit();
+        sendResize();
+        term.focus();
+      }
+    });
+
+    socket.on('ssh_output', function(data) {
+      term.write(data);
+    });
+
+    term.onData(function(data) {
+      if (connected) { socket.emit('ssh_input', data); }
+    });
+
+    window.addEventListener('message', function(e) {
+      if (e.data && e.data.type === 'app-theme') {
+        document.documentElement.setAttribute('data-theme', e.data.value);
+      }
+    });
+
+    window.addEventListener('beforeunload', function() {
+      socket.emit('ssh_disconnect_session', {});
+    });
+  </script>
+</body>
+</html>

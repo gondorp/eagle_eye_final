@@ -188,7 +188,10 @@
 
     <div class="btn-row">
       <button class="sp-btn" onclick="searchModels()">Search for Models</button>
+      <button class="sp-btn" onclick="document.getElementById('modelFileInput').click()"><i class="fa-solid fa-upload"></i> Upload Model</button>
     </div>
+    <input type="file" id="modelFileInput" accept=".pt" style="display:none;" onchange="uploadModelFile()">
+    <div id="uploadProgress" class="sp-note" style="display:none;"></div>
 
     <div>
       <label>Available Models (.pt)</label>
@@ -320,6 +323,47 @@
 
   function searchModels() {
     socket.emit('search_models', {});
+  }
+
+  function uploadModelFile() {
+    var input = document.getElementById('modelFileInput');
+    var file = input.files[0];
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.pt')) {
+      showToast('Only .pt files are allowed', false);
+      input.value = '';
+      return;
+    }
+
+    var formData = new FormData();
+    formData.append('model_file', file);
+
+    var progress = document.getElementById('uploadProgress');
+    progress.style.display = 'block';
+    progress.textContent = 'Uploading "' + file.name + '"…';
+
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', '/upload_model');
+    xhr.upload.onprogress = function(e) {
+      if (e.lengthComputable) {
+        var pct = Math.round((e.loaded / e.total) * 100);
+        progress.textContent = 'Uploading "' + file.name + '"… ' + pct + '%';
+      }
+    };
+    xhr.onload = function() {
+      var data;
+      try { data = JSON.parse(xhr.responseText); } catch (e) { data = { success: false, message: 'Upload failed' }; }
+      progress.style.display = 'none';
+      showToast(data.message, data.success);
+      if (data.success) { searchModels(); }
+      input.value = '';
+    };
+    xhr.onerror = function() {
+      progress.style.display = 'none';
+      showToast('Upload failed — network error', false);
+      input.value = '';
+    };
+    xhr.send(formData);
   }
 
   function selectModel() {
